@@ -3,9 +3,13 @@ export interface User {
   id: number;
   name: string;
   email: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'staff';
   created_at: string;
   updated_at: string;
+  phone?: string;
+  address?: string;
+  active?: boolean;
+  permissions?: Record<string, boolean>;
   // Note: password is intentionally excluded from public User type
 }
 
@@ -15,9 +19,13 @@ export interface DatabaseUser {
   name: string;
   email: string;
   password: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'staff';
   created_at: string;
   updated_at: string;
+  phone?: string;
+  address?: string;
+  active?: boolean;
+  permissions?: Record<string, boolean>;
 }
 
 // ... (rest of the types from fixed-types.ts above)

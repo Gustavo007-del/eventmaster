@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
 -- Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT;
 
 -- Insert default admin user (password: admin123)
 -- Using a properly hashed bcrypt password
@@ -57,6 +59,9 @@ CREATE TABLE IF NOT EXISTS equipment (
     category VARCHAR(100),
     image_url VARCHAR(500),
     available BOOLEAN DEFAULT true,
+    stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+    maintenance_status VARCHAR(30) NOT NULL DEFAULT 'available',
+    maintenance_notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -74,6 +79,154 @@ CREATE TABLE IF NOT EXISTS bookings (
     message TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deleted BOOLEAN DEFAULT FALSE;
+
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS stock_quantity INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS maintenance_status VARCHAR(30) NOT NULL DEFAULT 'available';
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS maintenance_notes TEXT;
+UPDATE equipment SET stock_quantity = 10 WHERE stock_quantity = 0;
+
+-- Equipment rental workflow used by the web and mobile clients
+CREATE TABLE IF NOT EXISTS equipment_rentals (
+    id SERIAL PRIMARY KEY,
+    customer_name VARCHAR(255) NOT NULL,
+    customer_email VARCHAR(255) NOT NULL,
+    customer_phone VARCHAR(50),
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    total_days INTEGER NOT NULL CHECK (total_days > 0),
+    total_cost INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(50) DEFAULT 'pending',
+    special_requests TEXT,
+    deleted BOOLEAN DEFAULT FALSE,
+    inventory_deducted BOOLEAN DEFAULT FALSE,
+    returned_at TIMESTAMPTZ,
+    return_condition VARCHAR(30),
+    damage_fee INTEGER NOT NULL DEFAULT 0,
+    late_fee INTEGER NOT NULL DEFAULT 0,
+    security_deposit INTEGER NOT NULL DEFAULT 0,
+    deposit_paid INTEGER NOT NULL DEFAULT 0,
+    amount_paid INTEGER NOT NULL DEFAULT 0,
+    payment_status VARCHAR(30) NOT NULL DEFAULT 'pending',
+    refund_amount INTEGER NOT NULL DEFAULT 0,
+    subtotal INTEGER NOT NULL DEFAULT 0,
+    discount_code VARCHAR(50),
+    discount_amount INTEGER NOT NULL DEFAULT 0,
+    tax_rate NUMERIC(5,2) NOT NULL DEFAULT 0,
+    tax_amount INTEGER NOT NULL DEFAULT 0,
+    invoice_number VARCHAR(40) UNIQUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS inventory_deducted BOOLEAN DEFAULT FALSE;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS returned_at TIMESTAMPTZ;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS return_condition VARCHAR(30);
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS damage_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS late_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS security_deposit INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS deposit_paid INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS amount_paid INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS payment_status VARCHAR(30) NOT NULL DEFAULT 'pending';
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS refund_amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS subtotal INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS discount_code VARCHAR(50);
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS discount_amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(5,2) NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS tax_amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE equipment_rentals ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(40);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_equipment_rentals_invoice_number ON equipment_rentals(invoice_number) WHERE invoice_number IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS equipment_rental_items (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price INTEGER NOT NULL,
+    total_price INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_equipment_rentals_dates ON equipment_rentals(start_date, end_date, status);
+CREATE INDEX IF NOT EXISTS idx_equipment_rental_items_equipment ON equipment_rental_items(equipment_id);
+
+CREATE TABLE IF NOT EXISTS rental_payments (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    payment_kind VARCHAR(20) NOT NULL CHECK (payment_kind IN ('rent', 'deposit', 'refund')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    provider VARCHAR(50) DEFAULT 'manual',
+    transaction_reference VARCHAR(255),
+    notes TEXT,
+    status VARCHAR(30) NOT NULL DEFAULT 'completed',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rental_payments_rental ON rental_payments(rental_id, created_at);
+
+CREATE SEQUENCE IF NOT EXISTS rental_invoice_number_seq START 1001;
+
+CREATE TABLE IF NOT EXISTS rental_coupons (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(50) UNIQUE NOT NULL,
+    discount_type VARCHAR(20) NOT NULL CHECK (discount_type IN ('percentage', 'fixed')),
+    discount_value INTEGER NOT NULL CHECK (discount_value >= 0),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    valid_from DATE,
+    valid_until DATE,
+    usage_limit INTEGER,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS rental_notifications (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
+    event_type VARCHAR(30) NOT NULL,
+    recipient VARCHAR(100),
+    message TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'queued',
+    provider_message_id VARCHAR(255),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    sent_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_rental_notifications_rental ON rental_notifications(rental_id, created_at);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id SERIAL PRIMARY KEY,
+    actor_user_id INTEGER REFERENCES users(id),
+    action VARCHAR(100) NOT NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id VARCHAR(100),
+    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255),
+    phone VARCHAR(50),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS equipment_purchases (
+    id SERIAL PRIMARY KEY,
+    supplier_id INTEGER REFERENCES suppliers(id),
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_cost INTEGER NOT NULL DEFAULT 0,
+    purchased_at DATE NOT NULL DEFAULT CURRENT_DATE,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Create indexes for bookings

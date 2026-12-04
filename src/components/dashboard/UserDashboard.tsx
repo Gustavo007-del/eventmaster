@@ -163,7 +163,7 @@ export function UserDashboard() {
                   Browse Services
                 </Button>
               </Link>
-              <Link href="/equipment">
+              <Link href="/rent-equipment">
                 <Button variant="outline" className="w-full justify-start">
                   Rent Equipment
                 </Button>

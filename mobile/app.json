@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "EventMaster",
+    "slug": "eventmaster",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": { "resizeMode": "contain", "backgroundColor": "#0f172a" },
+    "android": { "package": "com.eventmaster.app" },
+    "ios": { "bundleIdentifier": "com.eventmaster.app" }
+  }
+}

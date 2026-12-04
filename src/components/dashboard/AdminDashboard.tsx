@@ -78,6 +78,7 @@ export function AdminDashboard() {
   const handleViewAllBookings = () => router.push('/admin/bookings')
   const handleContactEnquiries = () => router.push('/admin/contacts')
   const handleEquipmentRentals = () => router.push('/admin/equipment-rentals') // NEW
+  const handleEquipment = () => router.push('/admin/equipment')
 
   // Use real data instead of static array
   const statsDisplay = [
@@ -196,6 +197,11 @@ export function AdminDashboard() {
               <Button onClick={handleEquipmentRentals} variant="outline" className="w-full justify-start">
                 <Package className="w-4 h-4 mr-2" />
                 Equipment Rentals
+              </Button>
+
+              <Button onClick={handleEquipment} variant="outline" className="w-full justify-start">
+                <Package className="w-4 h-4 mr-2" />
+                Manage Inventory
               </Button>
               
               <Button onClick={handleSystemSettings} variant="outline" className="w-full justify-start">

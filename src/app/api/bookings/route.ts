@@ -5,7 +5,15 @@ import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
-  /* ... your GET logic ... */
+  try {
+    const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+    const payload = token ? verifyTokenFromHeader(token) : null
+    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
+    const bookings = await db.getBookingsByUser(parseInt(payload.userId, 10))
+    return NextResponse.json({ bookings })
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message || 'Unable to load bookings' }, { status: 500 })
+  }
 }
 
 export async function POST(req: NextRequest) {

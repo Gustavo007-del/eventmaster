@@ -5,22 +5,11 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const category = searchParams.get('category')
-
-    let equipments
-    if (category) {
-      // Filter by category
-      const result = await db.query(
-        `SELECT id, name, description, daily_rate, category, in_stock, image_url
-         FROM equipments
-         WHERE category = $1
-         ORDER BY name`,
-        [category]
-      )
-      equipments = result.rows
-    } else {
-      // No filter—return all
-      equipments = await db.getAllEquipments()
-    }
+    const startDate = searchParams.get('startDate') || undefined
+    const endDate = searchParams.get('endDate') || undefined
+    if ((startDate && !endDate) || (!startDate && endDate)) return NextResponse.json({ error: 'Both startDate and endDate are required' }, { status: 400 })
+    const allEquipments = await db.getAllEquipments(startDate, endDate)
+    const equipments = category ? allEquipments.filter(item => item.category === category) : allEquipments
 
     return NextResponse.json({ equipments })
   } catch (error) {

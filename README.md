@@ -57,3 +57,11 @@ A complete, production-ready event management platform built with **Next.js 14**
 - **PostgreSQL** installed and running
 - **Git** for version control (optional)
 
+## Mobile app
+
+An Expo/React Native client is included in `mobile/`. It supports the same API login for both normal users and admins, user booking creation/history, and admin metrics, booking approvals, and user listing. See `mobile/README.md` for device setup and `EXPO_PUBLIC_API_URL` configuration.
+
+## WhatsApp rental flow
+
+Set `NEXT_PUBLIC_WHATSAPP_NUMBER` to the business number in international format. The rental page creates a free pre-filled `wa.me` message. Admins can paste/forward varied messages to the protected `/api/admin/equipment-rentals/parse` endpoint, or create a pending rental directly through `/api/admin/equipment-rentals/from-message`. Catalog aliases such as `chairs`, `speakers`, `mandapam`, `lights`, `generator`, and `photo booth` are supported. Inventory is deducted when a rental is confirmed and restored if that rental is cancelled. Admins can print/save a rent bill from the rental details screen.
+

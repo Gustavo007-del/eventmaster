@@ -27,12 +27,21 @@ export function ProfilePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
-
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
-    toast.success('Profile updated successfully!')
-    setIsLoading(false)
+    try {
+      const token = localStorage.getItem('eventmaster_token')
+      const response = await fetch('/api/user/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(formData)
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to update profile')
+      toast.success('Profile updated successfully!')
+    } catch (error) {
+      toast.error((error as Error).message)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (

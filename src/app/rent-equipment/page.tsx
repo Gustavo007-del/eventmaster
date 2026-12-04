@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { ArrowLeft, ShoppingCart, Calendar, Plus, Minus } from 'lucide-react'
+import { ArrowLeft, ShoppingCart, Calendar, Plus, Minus, MessageCircle } from 'lucide-react'
+import { buildWhatsAppRentalMessage } from '@/lib/rentalParser'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 
@@ -37,12 +38,14 @@ export default function EquipmentRentPage() {
     phone: ''
   })
   const [specialRequests, setSpecialRequests] = useState('')
+  const [securityDeposit, setSecurityDeposit] = useState('')
 
   useEffect(() => {
     const fetchEquipments = async () => {
       try {
         console.log('Fetching equipments...')
-        const response = await fetch('/api/equipments')
+        const query = startDate && endDate ? `?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}` : ''
+        const response = await fetch(`/api/equipments${query}`)
         console.log('Response status:', response.status)
         
         if (response.ok) {
@@ -61,7 +64,7 @@ export default function EquipmentRentPage() {
       }
     }
     fetchEquipments()
-  }, [])
+  }, [startDate, endDate])
 
   const calculateDays = () => {
     if (!startDate || !endDate) return 0
@@ -128,6 +131,7 @@ export default function EquipmentRentPage() {
         endDate,
         totalDays,
         totalCost,
+        securityDeposit: Number(securityDeposit || 0),
         specialRequests
       }
       
@@ -150,6 +154,7 @@ export default function EquipmentRentPage() {
         setStartDate('')
         setEndDate('')
         setSpecialRequests('')
+        setSecurityDeposit('')
       } else {
         const error = await response.json()
         console.error('Submission error:', error)
@@ -161,6 +166,20 @@ export default function EquipmentRentPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const openWhatsApp = () => {
+    if (!customer.name || !startDate || !endDate || cart.length === 0) {
+      toast.error('Add customer, dates, and equipment first')
+      return
+    }
+    const number = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, '')
+    if (!number) {
+      toast.error('WhatsApp number is not configured')
+      return
+    }
+    const message = buildWhatsAppRentalMessage({ customerName: customer.name, startDate, endDate, items: cart, totalCost })
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
   if (loading) {
@@ -375,6 +394,14 @@ export default function EquipmentRentPage() {
                   onChange={(e) => setCustomer({...customer, phone: e.target.value})}
                   placeholder="+91 98000 80000"
                 />
+                <Input
+                  label="Security Deposit (optional)"
+                  type="number"
+                  value={securityDeposit}
+                  onChange={(e) => setSecurityDeposit(e.target.value)}
+                  placeholder="e.g. 5000"
+                  min="0"
+                />
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Special Requests
@@ -396,6 +423,16 @@ export default function EquipmentRentPage() {
                   disabled={!customer.name || !customer.email}
                 >
                   {submitting ? 'Booking...' : `Book Rental - ₹${totalCost.toLocaleString()}`}
+                </Button>
+                <Button
+                  className="w-full mt-2"
+                  size="lg"
+                  variant="outline"
+                  onClick={openWhatsApp}
+                  disabled={!customer.name || !customer.email}
+                >
+                  <MessageCircle className="w-5 h-5 mr-2" />
+                  Send rental request on WhatsApp
                 </Button>
               </CardContent>
             </Card>

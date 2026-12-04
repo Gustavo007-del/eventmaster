@@ -34,6 +34,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (dbUser.active === false) {
+      return NextResponse.json({ message: 'This account is disabled' }, { status: 403 })
+    }
+
     // Verify password using the database user (which has password field)
     console.log('🔑 Verifying password')
     const isValid = await comparePassword(password, dbUser.password)

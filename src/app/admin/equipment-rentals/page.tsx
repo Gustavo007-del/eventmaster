@@ -20,6 +20,9 @@ interface EquipmentRental {
   status: string
   special_requests?: string
   created_at: string
+  security_deposit?: number
+  amount_paid?: number
+  payment_status?: string
   items: Array<{
     equipment_name: string
     quantity: number
@@ -33,12 +36,20 @@ export default function AdminEquipmentRentalsPage() {
   const [rentals, setRentals] = useState<EquipmentRental[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedRental, setSelectedRental] = useState<EquipmentRental | null>(null)
+  const [waMessage, setWaMessage] = useState('')
+  const [waCustomer, setWaCustomer] = useState({ name: '', email: '', phone: '' })
+  const [waStartDate, setWaStartDate] = useState('')
+  const [waEndDate, setWaEndDate] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [parsedItems, setParsedItems] = useState<Array<{ name: string; quantity: number }>>([])
 
   useEffect(() => {
     const fetchRentals = async () => {
       try {
         const token = localStorage.getItem('eventmaster_token')
         if (!token) return
+
+        await fetch('/api/admin/equipment-rentals/overdue', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } })
 
         const response = await fetch('/api/admin/equipment-rentals', {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -106,6 +117,84 @@ export default function AdminEquipmentRentalsPage() {
     }
   }
 
+  const openBill = (rentalId: number) => {
+    window.open(`/admin/equipment-rentals/${rentalId}/bill`, '_blank', 'noopener,noreferrer')
+  }
+
+  const returnRental = async (rentalId: number) => {
+    const returnCondition = window.prompt('Return condition (good/damaged/lost):', 'good') || 'good'
+    const damageFee = Number(window.prompt('Damage/lost-item fee:', '0') || 0)
+    const lateFeePerDay = Number(window.prompt('Late fee per day:', '0') || 0)
+    try {
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ action: 'return', returnCondition, damageFee, lateFeePerDay }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to record return')
+      setRentals(rentals.map(rental => rental.id === rentalId ? { ...rental, status: 'completed' } : rental))
+      toast.success(`Return recorded. Late fee: ₹${data.lateFee}`)
+    } catch (error) { toast.error((error as Error).message) }
+  }
+
+  const extendRental = async (rentalId: number) => {
+    const newEndDate = window.prompt('New end date (YYYY-MM-DD):')
+    if (!newEndDate) return
+    try {
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ action: 'extend', newEndDate }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to extend rental')
+      setRentals(rentals.map(rental => rental.id === rentalId ? { ...rental, end_date: data.rental.end_date, total_days: data.rental.total_days, total_cost: data.rental.total_cost } : rental))
+      toast.success('Rental extended')
+    } catch (error) { toast.error((error as Error).message) }
+  }
+
+  const recordPayment = async (rentalId: number) => {
+    const paymentKind = (window.prompt('Payment kind: rent, deposit, or refund', 'rent') || 'rent').toLowerCase()
+    if (!['rent', 'deposit', 'refund'].includes(paymentKind)) return toast.error('Invalid payment kind')
+    const amount = Number(window.prompt('Amount:', '0') || 0)
+    if (!amount || amount <= 0) return toast.error('Enter a positive amount')
+    const provider = window.prompt('Provider (manual/razorpay/stripe):', 'manual') || 'manual'
+    const transactionReference = window.prompt('Transaction reference (optional):', '') || ''
+    try {
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ paymentKind, amount, provider, transactionReference }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to record payment')
+      setRentals(rentals.map(rental => rental.id === rentalId ? { ...rental, amount_paid: data.summary.rentPaid, payment_status: data.summary.paymentStatus } : rental))
+      toast.success(`Payment recorded. Balance: ₹${data.summary.rentBalance.toLocaleString()}`)
+    } catch (error) { toast.error((error as Error).message) }
+  }
+
+  const notifyCustomer = async (rentalId: number) => {
+    const event = (window.prompt('Message type: confirmed, reminder, return, or payment', 'confirmed') || 'confirmed').toLowerCase()
+    try {
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/notify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ event }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to prepare message')
+      if (data.whatsappUrl) window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer')
+      else toast.error('Customer phone number is missing')
+    } catch (error) { toast.error((error as Error).message) }
+  }
+
+  const importWhatsAppMessage = async () => {
+    if (!waMessage || !waCustomer.name || !waCustomer.email || !waStartDate || !waEndDate) {
+      toast.error('Enter the message, customer, and rental dates')
+      return
+    }
+    setImporting(true)
+    try {
+      const response = await fetch('/api/admin/equipment-rentals/from-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` },
+        body: JSON.stringify({ message: waMessage, customer: waCustomer, startDate: waStartDate, endDate: waEndDate })
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to import message')
+      setParsedItems(data.parsed)
+      toast.success(`Rental #${data.rentalId} created from WhatsApp message`)
+      setWaMessage('')
+      const refresh = await fetch('/api/admin/equipment-rentals', { headers: { Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` } })
+      if (refresh.ok) setRentals((await refresh.json()).rentals)
+    } catch (error) { toast.error((error as Error).message) } finally { setImporting(false) }
+  }
+
   if (user?.role !== 'admin') {
     return <div className="text-center py-8">Access Denied</div>
   }
@@ -167,6 +256,9 @@ export default function AdminEquipmentRentalsPage() {
                           <p className="text-xs md:text-sm text-gray-500 mt-1">
                             Duration: {rental.total_days} days • Items: {rental.items.length} • Created: {new Date(rental.created_at).toLocaleDateString()}
                           </p>
+                          <p className="text-xs md:text-sm text-gray-500 mt-1">
+                            Payment: {rental.payment_status || 'pending'} • Paid: ₹{Number(rental.amount_paid || 0).toLocaleString()}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -191,6 +283,20 @@ export default function AdminEquipmentRentalsPage() {
                       >
                         View Details
                       </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openBill(rental.id)}
+                        className="text-xs md:text-sm whitespace-nowrap"
+                      >
+                        Rent Bill
+                      </Button>
+
+                      {(rental.status === 'confirmed' || rental.status === 'overdue') && <Button size="sm" variant="outline" onClick={() => extendRental(rental.id)}>Extend</Button>}
+                      {(rental.status === 'confirmed' || rental.status === 'overdue') && <Button size="sm" variant="outline" onClick={() => returnRental(rental.id)}>Record Return</Button>}
+                      <Button size="sm" variant="outline" onClick={() => recordPayment(rental.id)}>Payment</Button>
+                      <Button size="sm" variant="outline" onClick={() => notifyCustomer(rental.id)}>WhatsApp</Button>
                       
                       <Button
                         size="sm"
@@ -206,6 +312,25 @@ export default function AdminEquipmentRentalsPage() {
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-8">
+        <CardHeader>
+          <h2 className="text-2xl font-bold">Import WhatsApp rental request</h2>
+          <p className="text-gray-600">Paste any customer wording. Aliases and quantities will be normalized into catalog items.</p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <textarea value={waMessage} onChange={(e) => setWaMessage(e.target.value)} rows={4} className="w-full border rounded-lg p-3" placeholder={'Example: Need 2 chairs, one sound system and 4 lights from 2026-12-10 to 2026-12-12'} />
+          <div className="grid md:grid-cols-3 gap-3">
+            <input className="border rounded-lg p-3" placeholder="Customer name" value={waCustomer.name} onChange={(e) => setWaCustomer({ ...waCustomer, name: e.target.value })} />
+            <input className="border rounded-lg p-3" placeholder="Customer email" value={waCustomer.email} onChange={(e) => setWaCustomer({ ...waCustomer, email: e.target.value })} />
+            <input className="border rounded-lg p-3" placeholder="Customer phone" value={waCustomer.phone} onChange={(e) => setWaCustomer({ ...waCustomer, phone: e.target.value })} />
+            <input className="border rounded-lg p-3" type="date" value={waStartDate} onChange={(e) => setWaStartDate(e.target.value)} />
+            <input className="border rounded-lg p-3" type="date" value={waEndDate} onChange={(e) => setWaEndDate(e.target.value)} />
+          </div>
+          <Button onClick={importWhatsAppMessage} loading={importing}>{importing ? 'Importing...' : 'Parse and create pending rental'}</Button>
+          {parsedItems.length > 0 && <p className="text-sm text-green-700">Understood: {parsedItems.map(item => `${item.quantity} × ${item.name}`).join(', ')}</p>}
         </CardContent>
       </Card>
 

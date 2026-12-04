@@ -1,36 +1,18 @@
-import { NextResponse } from 'next/server'
-import { db, testConnection } from '@/lib/db'
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { verifyTokenFromHeader } from '@/lib/auth'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    console.log('🧪 Testing database connection')
-    
-    // Test basic connection
-    const connected = await testConnection()
-    if (!connected) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Database connection failed' 
-      }, { status: 500 })
-    }
+    const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+    const payload = token ? verifyTokenFromHeader(token) : null
+    if (!payload) return NextResponse.json({ message: 'Invalid or missing token' }, { status: 401 })
 
-    // Test user operations
-    const userCount = await db.getUserCount()
-    const users = await db.getAllUsers()
-    
-    console.log('✅ Database test successful')
-    
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Database connection working perfectly',
-      userCount: userCount,
-      users: users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role }))
-    })
+    const user = await db.getUserById(payload.userId)
+    if (!user) return NextResponse.json({ message: 'User not found' }, { status: 401 })
+    return NextResponse.json({ user })
   } catch (error) {
-    console.error('💥 Database test error:', error)
-    return NextResponse.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error occurred'
-    }, { status: 500 })
+    console.error('Auth verification error:', error)
+    return NextResponse.json({ message: 'Unable to verify session' }, { status: 500 })
   }
 }

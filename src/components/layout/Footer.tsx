@@ -66,7 +66,7 @@ export function Footer() {
               <Link href="/" className="hover:text-white">About Us</Link>
             </li>
             <li>
-              <Link href="/equipment-rental" className="hover:text-white">Equipment Rentals</Link>
+              <Link href="/rent-equipment" className="hover:text-white">Equipment Rentals</Link>
             </li>
             <li>
               <Link href="/contact" className="hover:text-white">Contact</Link>
