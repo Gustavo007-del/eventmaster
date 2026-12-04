@@ -65,3 +65,7 @@ An Expo/React Native client is included in `mobile/`. It supports the same API l
 
 Set `NEXT_PUBLIC_WHATSAPP_NUMBER` to the business number in international format. The rental page creates a free pre-filled `wa.me` message. Admins can paste/forward varied messages to the protected `/api/admin/equipment-rentals/parse` endpoint, or create a pending rental directly through `/api/admin/equipment-rentals/from-message`. Catalog aliases such as `chairs`, `speakers`, `mandapam`, `lights`, `generator`, and `photo booth` are supported. Inventory is deducted when a rental is confirmed and restored if that rental is cancelled. Admins can print/save a rent bill from the rental details screen.
 
+## Implementation plan
+
+See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for the ordered feature backlog and completion status. Run `database-setup.sql` again after pulling schema changes. New optional production variables include `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_GRAPH_VERSION`, and `CRON_SECRET`.
+

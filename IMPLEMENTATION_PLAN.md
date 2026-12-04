@@ -9,9 +9,9 @@
 - [x] Milestone 4: GST invoices, discounts/coupons, advance receipts, sequential invoice numbers, downloadable PDFs.
 - [~] Milestone 5: WhatsApp confirmations, reminders, return notices, bill/payment links, and webhook intake. (In progress)
 - [~] Milestone 6: staff permissions, audit logs, reports/charts, CSV export, filters, equipment CRUD, low-stock alerts, suppliers. (In progress)
-- [ ] Milestone 7: customer history, event templates, favorites, reviews, cancellation policy, notifications, referrals, loyalty.
-- [ ] Milestone 8: venues, vendors, catering/decor packages, guests, seating, checklists, staff assignment, timelines, quotations.
-- [ ] Milestone 9: mobile push notifications, offline drafts, condition photos, QR handover, signatures, GPS delivery, admin alerts.
+- [~] Milestone 7: customer history, event templates, favorites, reviews, cancellation policy, notifications, referrals, loyalty. (In progress)
+- [~] Milestone 8: venues, vendors, catering/decor packages, guests, seating, checklists, staff assignment, timelines, quotations. (In progress)
+- [~] Milestone 9: mobile push notifications, offline drafts, condition photos, QR handover, signatures, GPS delivery, admin alerts. (In progress: native build/device validation remains)
 - [ ] Milestone 10: automated tests, security hardening, backups, monitoring, production release checklist.
 
 ## Current milestone acceptance criteria

@@ -7,6 +7,7 @@ export interface JWTPayload {
   userId: string
   email: string
   role: string
+  permissions?: Record<string, boolean>
   iat?: number
   exp?: number
 }
@@ -67,6 +68,7 @@ export function verifyTokenFromHeader(token: string) {
       userId: string
       email: string
       role: string
+      permissions?: Record<string, boolean>
     }
   } catch {
     return null

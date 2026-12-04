@@ -48,12 +48,12 @@ export const db = {
   },
 
   // Create new user (returns public User without password)
-  async createUser(userData: { name: string; email: string; password: string; role?: string }): Promise<User> {
+  async createUser(userData: { name: string; email: string; password: string; role?: string; referralCode?: string; referredBy?: string }): Promise<User> {
     try {
       const { name, email, password, role = 'user' } = userData
       const result = await pool.query(
-        'INSERT INTO users (name, email, password, role, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING id, name, email, role, created_at, updated_at',
-        [name, email, password, role]
+        'INSERT INTO users (name, email, password, role, referral_code, referred_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id, name, email, role, referral_code, loyalty_points, created_at, updated_at',
+        [name, email, password, role, userData.referralCode || null, userData.referredBy || null]
       )
       return result.rows[0]
     } catch (error) {
@@ -203,7 +203,7 @@ export const db = {
       const result = await pool.query(`
         SELECT e.id, e.name, e.description, e.price_per_day AS daily_rate, e.category,
                e.maintenance_status,
-               CASE WHEN e.maintenance_status <> 'available' THEN 0 ELSE GREATEST(e.stock_quantity - COALESCE((
+               CASE WHEN e.available = FALSE OR e.maintenance_status <> 'available' THEN 0 ELSE GREATEST(e.stock_quantity - COALESCE((
                  SELECT SUM(eri.quantity)
                  FROM equipment_rental_items eri
                  JOIN equipment_rentals er ON er.id = eri.rental_id
@@ -524,7 +524,12 @@ export const db = {
         if (item.quantity > available) throw new Error(`${item.name} is not available for the extended period`)
         totalCost += Number(item.unit_price) * Number(item.quantity) * newDays
       }
-      const updated = await client.query('UPDATE equipment_rentals SET end_date = $1, total_days = $2, total_cost = $3, updated_at = NOW() WHERE id = $4 RETURNING *', [newEndDate, newDays, totalCost, rentalId])
+      const taxRate = Number(rental.tax_rate || 0)
+      const discountRatio = Number(rental.subtotal || rental.total_cost) > 0 ? Number(rental.discount_amount || 0) / Number(rental.subtotal || rental.total_cost) : 0
+      const newDiscount = Math.round(totalCost * discountRatio)
+      const newTax = Math.round((totalCost - newDiscount) * taxRate / 100)
+      const finalCost = totalCost - newDiscount + newTax
+      const updated = await client.query('UPDATE equipment_rentals SET end_date = $1, total_days = $2, subtotal = $3, discount_amount = $4, tax_amount = $5, total_cost = $6, updated_at = NOW() WHERE id = $7 RETURNING *', [newEndDate, newDays, totalCost, newDiscount, newTax, finalCost, rentalId])
       await client.query('COMMIT')
       return updated.rows[0] || null
     } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }

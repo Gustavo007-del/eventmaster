@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
       userId: dbUser.id.toString(),
       email: dbUser.email,
       role: dbUser.role,
+      permissions: dbUser.permissions || {},
     })
 
     console.log('🎉 Login successful for:', dbUser.email)

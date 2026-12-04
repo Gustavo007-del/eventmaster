@@ -14,3 +14,6 @@ yarn-error.log*
 /generated/prisma
 
 .vercel
+.env*
+mobile/.expo/
+mobile/dist/

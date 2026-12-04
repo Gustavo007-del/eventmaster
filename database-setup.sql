@@ -194,8 +194,21 @@ CREATE TABLE IF NOT EXISTS rental_notifications (
 
 CREATE INDEX IF NOT EXISTS idx_rental_notifications_rental ON rental_notifications(rental_id, created_at);
 
+CREATE TABLE IF NOT EXISTS rental_return_photos (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    file_name VARCHAR(255),
+    mime_type VARCHAR(100),
+    photo_data TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS loyalty_points INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code) WHERE referral_code IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS audit_logs (
     id SERIAL PRIMARY KEY,
@@ -225,6 +238,156 @@ CREATE TABLE IF NOT EXISTS equipment_purchases (
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     unit_cost INTEGER NOT NULL DEFAULT 0,
     purchased_at DATE NOT NULL DEFAULT CURRENT_DATE,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_templates (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    event_type VARCHAR(100),
+    guest_count INTEGER,
+    service_name VARCHAR(255),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_favorites (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_type VARCHAR(30) NOT NULL CHECK (item_type IN ('service', 'equipment')),
+    item_id INTEGER NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(user_id, item_type, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_devices (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    push_token TEXT NOT NULL,
+    platform VARCHAR(20),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(user_id, push_token)
+);
+
+CREATE TABLE IF NOT EXISTS rental_return_photos (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    photo_data TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rental_return_photos_rental ON rental_return_photos(rental_id, created_at);
+
+CREATE TABLE IF NOT EXISTS rental_signatures (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    signer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    signer_name VARCHAR(255) NOT NULL,
+    signer_email VARCHAR(255),
+    signature_data TEXT NOT NULL,
+    agreement_text TEXT NOT NULL,
+    ip_address VARCHAR(100),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rental_signatures_rental ON rental_signatures(rental_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS rental_delivery_locations (
+    id SERIAL PRIMARY KEY,
+    rental_id INTEGER NOT NULL REFERENCES equipment_rentals(id) ON DELETE CASCADE,
+    recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    latitude NUMERIC(10, 7) NOT NULL,
+    longitude NUMERIC(10, 7) NOT NULL,
+    accuracy NUMERIC(10, 2),
+    status VARCHAR(30) NOT NULL DEFAULT 'in_transit',
+    note TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rental_delivery_locations_rental ON rental_delivery_locations(rental_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS venues (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    address TEXT,
+    capacity INTEGER,
+    price_from INTEGER DEFAULT 0,
+    amenities JSONB NOT NULL DEFAULT '[]'::jsonb,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS vendors (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    category VARCHAR(100),
+    phone VARCHAR(50),
+    email VARCHAR(255),
+    notes TEXT,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_packages (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    package_type VARCHAR(30) NOT NULL CHECK (package_type IN ('catering', 'decoration')),
+    description TEXT,
+    price_from INTEGER NOT NULL DEFAULT 0,
+    features JSONB NOT NULL DEFAULT '[]'::jsonb,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_guests (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER REFERENCES bookings(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    phone VARCHAR(50),
+    email VARCHAR(255),
+    rsvp_status VARCHAR(30) NOT NULL DEFAULT 'pending',
+    table_number VARCHAR(30),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_checklist_items (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER REFERENCES bookings(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    due_date DATE,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    assigned_to INTEGER REFERENCES users(id),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS event_timeline_items (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER REFERENCES bookings(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    starts_at TIMESTAMPTZ,
+    ends_at TIMESTAMPTZ,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS quotations (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+    customer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    quote_number VARCHAR(40) UNIQUE,
+    subtotal INTEGER NOT NULL DEFAULT 0,
+    discount_amount INTEGER NOT NULL DEFAULT 0,
+    tax_amount INTEGER NOT NULL DEFAULT 0,
+    total_amount INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'draft',
+    valid_until DATE,
     notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );

@@ -43,7 +43,7 @@ export function parseRentalMessage(message: string, equipment: Array<{ id: numbe
     const quantity = quantityBefore(text, matchedAlias.toLowerCase())
     result.set(item.id, { equipmentId: item.id, name: item.name, quantity, dailyRate: item.daily_rate })
   }
-  return [...result.values()]
+  return Array.from(result.values())
 }
 
 export function buildWhatsAppRentalMessage(input: { customerName: string; startDate: string; endDate: string; items: Array<{ name: string; quantity: number }>; totalCost?: number }) {

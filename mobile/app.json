@@ -6,7 +6,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "splash": { "resizeMode": "contain", "backgroundColor": "#0f172a" },
-    "android": { "package": "com.eventmaster.app" },
-    "ios": { "bundleIdentifier": "com.eventmaster.app" }
+    "android": { "package": "com.eventmaster.app", "permissions": ["CAMERA", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"] },
+    "ios": { "bundleIdentifier": "com.eventmaster.app" },
+    "plugins": ["expo-notifications", "expo-camera", "expo-image-picker", "expo-location"]
   }
 }

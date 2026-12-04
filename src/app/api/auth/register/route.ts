@@ -6,7 +6,7 @@ export async function POST(request: NextRequest) {
   try {
     console.log('📝 Registration request received')
 
-    const { name, email, password } = await request.json()
+    const { name, email, password, referralCode } = await request.json()
 
     console.log('Registration attempt:', { name, email })
 
@@ -62,12 +62,23 @@ export async function POST(request: NextRequest) {
 
     // Create user (this returns public User without password)
     console.log('👤 Creating user')
+    const generatedReferralCode = `EVT${Date.now().toString(36).toUpperCase().slice(-8)}`
+    let referredBy: string | undefined
+    if (referralCode) {
+      const referrer = await db.query('SELECT referral_code FROM users WHERE UPPER(referral_code) = UPPER($1)', [String(referralCode).trim()])
+      if (!referrer.rows[0]) return NextResponse.json({ message: 'Invalid referral code' }, { status: 400 })
+      referredBy = referrer.rows[0].referral_code
+    }
     const user = await db.createUser({
       name: name.trim(),
       email: emailNormalized,
       password: hashedPassword,
-      role: 'user'
+      role: 'user',
+      referralCode: generatedReferralCode,
+      referredBy
     })
+
+    if (referredBy) await db.query('UPDATE users SET loyalty_points = loyalty_points + 100 WHERE referral_code = $1', [referredBy])
 
     console.log('✅ User created successfully:', user.id)
 

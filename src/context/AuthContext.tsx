@@ -12,7 +12,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const router = useRouter()
 
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role === 'admin' || user?.role === 'staff'
 
   useEffect(() => {
     checkAuthStatus()
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.log('✅ Login successful for:', data.user.email)
 
         // Redirect based on role
-        if (data.user.role === 'admin') {
+        if (data.user.role === 'admin' || data.user.role === 'staff') {
           router.push('/admin')
         } else {
           router.push('/dashboard')

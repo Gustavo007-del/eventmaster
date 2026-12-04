@@ -79,6 +79,8 @@ export function AdminDashboard() {
   const handleContactEnquiries = () => router.push('/admin/contacts')
   const handleEquipmentRentals = () => router.push('/admin/equipment-rentals') // NEW
   const handleEquipment = () => router.push('/admin/equipment')
+  const handleStaff = () => router.push('/admin/staff')
+  const handleReports = () => router.push('/admin/reports')
 
   // Use real data instead of static array
   const statsDisplay = [
@@ -88,7 +90,7 @@ export function AdminDashboard() {
     { label: 'Growth', value: `${stats.growth}%`, change: '+3%', icon: TrendingUp, color: 'yellow' }
   ]
 
-  if (user?.role !== 'admin') {
+  if (!user || !['admin', 'staff'].includes(user.role)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -202,6 +204,16 @@ export function AdminDashboard() {
               <Button onClick={handleEquipment} variant="outline" className="w-full justify-start">
                 <Package className="w-4 h-4 mr-2" />
                 Manage Inventory
+              </Button>
+
+              <Button onClick={handleStaff} variant="outline" className="w-full justify-start">
+                <Users className="w-4 h-4 mr-2" />
+                Staff & Permissions
+              </Button>
+
+              <Button onClick={handleReports} variant="outline" className="w-full justify-start">
+                <TrendingUp className="w-4 h-4 mr-2" />
+                Reports & Export
               </Button>
               
               <Button onClick={handleSystemSettings} variant="outline" className="w-full justify-start">

@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
+import { getRequestPayload, hasPermission } from '@/lib/permissions'
 
 function isAdmin(req: NextRequest) {
-  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
-  const payload = token ? verifyTokenFromHeader(token) : null
-  return Boolean(payload?.role === 'admin')
+  return hasPermission(getRequestPayload(req), 'inventory.read')
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!isAdmin(req)) return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+  if (!hasPermission(getRequestPayload(req), 'inventory.write')) return NextResponse.json({ error: 'Permission required' }, { status: 403 })
   try {
     const body = await req.json()
     const { id, maintenanceStatus, maintenanceNotes } = body
@@ -29,9 +28,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const payload = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
-  const actor = payload ? verifyTokenFromHeader(payload) : null
-  if (!actor || actor.role !== 'admin') return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+  const actor = getRequestPayload(req)
+  if (!actor || !hasPermission(actor, 'inventory.write')) return NextResponse.json({ error: 'Permission required' }, { status: 403 })
   try {
     const body = await req.json()
     if (!body.name || !Number.isFinite(Number(body.pricePerDay))) return NextResponse.json({ error: 'Name and pricePerDay are required' }, { status: 400 })
@@ -42,9 +40,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const payload = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
-  const actor = payload ? verifyTokenFromHeader(payload) : null
-  if (!actor || actor.role !== 'admin') return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+  const actor = getRequestPayload(req)
+  if (!actor || !hasPermission(actor, 'inventory.write')) return NextResponse.json({ error: 'Permission required' }, { status: 403 })
   const id = new URL(req.url).searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
   const result = await db.query("UPDATE equipment SET available = FALSE, maintenance_status = 'retired', updated_at = NOW() WHERE id = $1 RETURNING id, name, maintenance_status", [Number(id)])

@@ -39,6 +39,8 @@ export default function EquipmentRentPage() {
   })
   const [specialRequests, setSpecialRequests] = useState('')
   const [securityDeposit, setSecurityDeposit] = useState('')
+  const [couponCode, setCouponCode] = useState('')
+  const [taxRate, setTaxRate] = useState('0')
 
   useEffect(() => {
     const fetchEquipments = async () => {
@@ -132,6 +134,8 @@ export default function EquipmentRentPage() {
         totalDays,
         totalCost,
         securityDeposit: Number(securityDeposit || 0),
+        couponCode: couponCode.trim() || undefined,
+        taxRate: Number(taxRate || 0),
         specialRequests
       }
       
@@ -155,6 +159,8 @@ export default function EquipmentRentPage() {
         setEndDate('')
         setSpecialRequests('')
         setSecurityDeposit('')
+        setCouponCode('')
+        setTaxRate('0')
       } else {
         const error = await response.json()
         console.error('Submission error:', error)
@@ -401,6 +407,20 @@ export default function EquipmentRentPage() {
                   onChange={(e) => setSecurityDeposit(e.target.value)}
                   placeholder="e.g. 5000"
                   min="0"
+                />
+                <Input
+                  label="Discount Coupon (optional)"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. EVENT10"
+                />
+                <Input
+                  label="GST / Tax Rate % (optional)"
+                  type="number"
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  min="0"
+                  max="100"
                 />
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
 import { parseRentalMessage } from '@/lib/rentalParser'
+import { hasPermission } from '@/lib/permissions'
 
 export async function POST(req: NextRequest) {
   const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
   const payload = token ? verifyTokenFromHeader(token) : null
-  if (!payload || payload.role !== 'admin') return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+  if (!hasPermission(payload, 'rentals.read')) return NextResponse.json({ error: 'Rental permission required' }, { status: 403 })
   try {
     const { message } = await req.json()
     if (typeof message !== 'string' || !message.trim()) return NextResponse.json({ error: 'Message is required' }, { status: 400 })

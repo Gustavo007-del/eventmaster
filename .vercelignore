@@ -1,0 +1,9 @@
+mobile
+output
+tmp
+node_modules
+.next
+*.log
+*.local
+database-setup.sql
+IMPLEMENTATION_PLAN.md
