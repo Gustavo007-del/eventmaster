@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
+import { notifyUser } from '@/lib/push'
 
 async function verifyAdmin(req: NextRequest) {
   const token = req.headers.get('Authorization')?.replace('Bearer ', '')
@@ -30,6 +31,14 @@ export async function PATCH(
     
     if (!booking) {
       return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+    }
+
+    if (booking.user_id) {
+      await notifyUser(Number(booking.user_id), `booking.${status}`, {
+        title: `Booking ${status}`,
+        body: `Your ${booking.service_name} booking for ${booking.event_date} is now ${status}.`,
+        data: { bookingId: booking.id, status }
+      })
     }
 
     return NextResponse.json({ success: true, booking })

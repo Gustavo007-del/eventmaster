@@ -13,6 +13,7 @@ export function Header() {
   const navItems = [
     { href: '/', label: 'Home' },
     { href: '/services', label: 'Services' },
+    { href: '/event-resources', label: 'Event Options' },
     { href: '/rent-equipment', label: 'Equipment' },
     { href: '/gallery', label: 'Gallery' },
     { href: '/contact', label: 'Contact' }

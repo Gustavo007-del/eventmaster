@@ -188,11 +188,14 @@ CREATE TABLE IF NOT EXISTS rental_notifications (
     message TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'queued',
     provider_message_id VARCHAR(255),
+    external_message_id VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     sent_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_rental_notifications_rental ON rental_notifications(rental_id, created_at);
+ALTER TABLE rental_notifications ADD COLUMN IF NOT EXISTS external_message_id VARCHAR(255);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rental_notifications_external_message ON rental_notifications(external_message_id) WHERE external_message_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS rental_return_photos (
     id SERIAL PRIMARY KEY,
@@ -272,6 +275,19 @@ CREATE TABLE IF NOT EXISTS user_devices (
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(user_id, push_token)
 );
+
+CREATE TABLE IF NOT EXISTS user_notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_type VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    body TEXT NOT NULL,
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS rental_return_photos (
     id SERIAL PRIMARY KEY,
@@ -391,6 +407,46 @@ CREATE TABLE IF NOT EXISTS quotations (
     notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE SEQUENCE IF NOT EXISTS quotation_number_seq START 1;
+
+CREATE TABLE IF NOT EXISTS quotation_items (
+    id SERIAL PRIMARY KEY,
+    quotation_id INTEGER NOT NULL REFERENCES quotations(id) ON DELETE CASCADE,
+    description VARCHAR(500) NOT NULL,
+    quantity NUMERIC(10, 2) NOT NULL DEFAULT 1,
+    unit_price INTEGER NOT NULL DEFAULT 0,
+    line_total INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_quotation_items_quote ON quotation_items(quotation_id);
+
+CREATE TABLE IF NOT EXISTS event_vendor_assignments (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    vendor_id INTEGER NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    role VARCHAR(100),
+    status VARCHAR(30) NOT NULL DEFAULT 'assigned' CHECK (status IN ('assigned', 'completed', 'cancelled')),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(booking_id, vendor_id)
+);
+
+CREATE TABLE IF NOT EXISTS event_staff_assignments (
+    id SERIAL PRIMARY KEY,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    role VARCHAR(100),
+    status VARCHAR(30) NOT NULL DEFAULT 'assigned' CHECK (status IN ('assigned', 'completed', 'cancelled')),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(booking_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_vendor_assignments_booking ON event_vendor_assignments(booking_id);
+CREATE INDEX IF NOT EXISTS idx_event_staff_assignments_booking ON event_staff_assignments(booking_id);
 
 -- Create indexes for bookings
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings(user_id);

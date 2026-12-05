@@ -26,6 +26,8 @@ A complete, production-ready event management platform built with **Next.js 14**
 - **Dashboard**: Personal booking history and statistics
 
 ###  Admin Features
+- **Quotation builder**: Itemized quotes with discounts, GST, validity, statuses, and sequential quote numbers
+- **Event planning**: Guest seating, checklists, and event timelines per booking
 - **Admin Dashboard**: Business analytics and metrics
 - **User Management**: View and manage all users
 - **Booking Management**: Approve/reject bookings

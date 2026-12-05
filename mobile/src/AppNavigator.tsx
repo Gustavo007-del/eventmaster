@@ -19,6 +19,10 @@ import { api } from './api'
 import { colors, styles } from './theme'
 import { User } from './types'
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false })
+})
+
 const Stack = createNativeStackNavigator(); const Tabs = createBottomTabNavigator()
 
 function UserTabs({ user, logout }: { user: User; logout: () => void }) {

@@ -164,12 +164,14 @@ export default function AdminEquipmentRentalsPage() {
 
   const notifyCustomer = async (rentalId: number) => {
     const event = (window.prompt('Message type: confirmed, reminder, return, or payment', 'confirmed') || 'confirmed').toLowerCase()
+    const channel = (window.prompt('Channel: whatsapp, email, sms, or all', 'whatsapp') || 'whatsapp').toLowerCase()
     try {
-      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/notify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ event }) })
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/notify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ event, channel }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Unable to prepare message')
-      if (data.whatsappUrl) window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer')
-      else toast.error('Customer phone number is missing')
+      if (data.whatsappUrl && (channel === 'whatsapp' || channel === 'all')) window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer')
+      const sent = Object.values(data.delivery || {}).filter((result: any) => result.sent).length
+      toast.success(`${sent} notification channel(s) processed`)
     } catch (error) { toast.error((error as Error).message) }
   }
 
@@ -296,7 +298,7 @@ export default function AdminEquipmentRentalsPage() {
                       {(rental.status === 'confirmed' || rental.status === 'overdue') && <Button size="sm" variant="outline" onClick={() => extendRental(rental.id)}>Extend</Button>}
                       {(rental.status === 'confirmed' || rental.status === 'overdue') && <Button size="sm" variant="outline" onClick={() => returnRental(rental.id)}>Record Return</Button>}
                       <Button size="sm" variant="outline" onClick={() => recordPayment(rental.id)}>Payment</Button>
-                      <Button size="sm" variant="outline" onClick={() => notifyCustomer(rental.id)}>WhatsApp</Button>
+                      <Button size="sm" variant="outline" onClick={() => notifyCustomer(rental.id)}>Notify</Button>
                       
                       <Button
                         size="sm"

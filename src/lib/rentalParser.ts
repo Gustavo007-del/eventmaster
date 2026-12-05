@@ -56,9 +56,9 @@ export function buildWhatsAppRentalMessage(input: { customerName: string; startD
   ].filter(Boolean).join('\n')
 }
 
-export function buildRentalStatusMessage(input: { event: 'confirmed' | 'reminder' | 'return' | 'payment'; customerName: string; invoiceNumber?: string; startDate: string; endDate: string; totalCost: number; balance?: number; billUrl?: string }) {
-  const intro = input.event === 'confirmed' ? 'Your EventMaster rental is confirmed.' : input.event === 'reminder' ? 'Reminder: your EventMaster rental is coming up.' : input.event === 'return' ? 'Your EventMaster rental return is due.' : 'Payment update for your EventMaster rental.'
-  return [intro, `Customer: ${input.customerName}`, `Rental period: ${input.startDate} to ${input.endDate}`, input.invoiceNumber ? `Invoice: ${input.invoiceNumber}` : '', `Total: ₹${input.totalCost}`, input.balance !== undefined ? `Balance: ₹${input.balance}` : '', input.billUrl ? `Bill: ${input.billUrl}` : '', 'Reply to this message if you need help.'].filter(Boolean).join('\n')
+export function buildRentalStatusMessage(input: { event: 'booking' | 'confirmed' | 'reminder' | 'return' | 'overdue' | 'payment'; customerName: string; invoiceNumber?: string; startDate: string; endDate: string; totalCost: number; balance?: number; billUrl?: string; paymentUrl?: string }) {
+  const intro = input.event === 'booking' ? 'We received your EventMaster rental request.' : input.event === 'confirmed' ? 'Your EventMaster rental is confirmed.' : input.event === 'reminder' ? 'Reminder: your EventMaster rental is coming up.' : input.event === 'return' ? 'Your EventMaster rental return is due today.' : input.event === 'overdue' ? 'Alert: your EventMaster rental is overdue.' : 'Payment update for your EventMaster rental.'
+  return [intro, `Customer: ${input.customerName}`, `Rental period: ${input.startDate} to ${input.endDate}`, input.invoiceNumber ? `Invoice: ${input.invoiceNumber}` : '', `Total: ₹${input.totalCost}`, input.balance !== undefined ? `Balance: ₹${input.balance}` : '', input.billUrl ? `Bill: ${input.billUrl}` : '', input.paymentUrl ? `Pay securely: ${input.paymentUrl}` : '', 'Reply to this message if you need help.'].filter(Boolean).join('\n')
 }
 
 export function extractRentalDateRange(message: string) {

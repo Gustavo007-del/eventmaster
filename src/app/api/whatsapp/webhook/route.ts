@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { db } from '@/lib/db'
-import { parseRentalMessage, extractRentalDateRange } from '@/lib/rentalParser'
+import { parseRentalMessage, extractRentalDateRange, buildRentalStatusMessage } from '@/lib/rentalParser'
+import { sendWhatsAppText } from '@/lib/whatsapp'
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url)
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest) {
     if (process.env.WHATSAPP_APP_SECRET && !signature) return NextResponse.json({ error: 'Missing signature' }, { status: 401 })
     if (process.env.WHATSAPP_APP_SECRET && signature) {
       const expected = `sha256=${crypto.createHmac('sha256', process.env.WHATSAPP_APP_SECRET).update(rawBody).digest('hex')}`
-      if (signature !== expected) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
+      const expectedBuffer = Buffer.from(expected, 'utf8'); const receivedBuffer = Buffer.from(signature, 'utf8')
+      if (expectedBuffer.length !== receivedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
     }
     const body = JSON.parse(rawBody)
     const messages = (body.entry || []).flatMap((entry: any) => (entry.changes || []).flatMap((change: any) => change.value?.messages || []))
@@ -27,6 +29,10 @@ export async function POST(req: NextRequest) {
     for (const incoming of messages) {
       const text = incoming.text?.body
       if (!text || !incoming.from) continue
+      if (incoming.id) {
+        const duplicate = await db.query('SELECT 1 FROM rental_notifications WHERE external_message_id = $1 LIMIT 1', [incoming.id])
+        if (duplicate.rowCount) continue
+      }
       const dates = extractRentalDateRange(text)
       if (!dates) continue
       const equipment = await db.getAllEquipments(dates.startDate, dates.endDate)
@@ -37,6 +43,10 @@ export async function POST(req: NextRequest) {
       const subtotal = items.reduce((sum, item) => sum + item.dailyRate * item.quantity * totalDays, 0)
       const rental = await db.createEquipmentRentalWithItems({ customer_name: `WhatsApp ${incoming.from}`, customer_email: `${incoming.from}@whatsapp.local`, customer_phone: incoming.from, start_date: dates.startDate, end_date: dates.endDate, total_days: totalDays, total_cost: subtotal, subtotal, special_requests: text }, items.map(item => ({ equipment_id: item.equipmentId, quantity: item.quantity, unit_price: item.dailyRate, total_price: item.dailyRate * item.quantity * totalDays })))
       imported.push(rental.id)
+      const message = buildRentalStatusMessage({ event: 'booking', customerName: `WhatsApp ${incoming.from}`, invoiceNumber: rental.invoice_number, startDate: rental.start_date, endDate: rental.end_date, totalCost: rental.total_cost, balance: rental.total_cost })
+      let delivery: { sent: boolean; messageId?: string | null } = { sent: false }
+      try { delivery = await sendWhatsAppText(incoming.from, message) } catch (error) { console.error('WhatsApp confirmation failed:', error) }
+      await db.query('INSERT INTO rental_notifications (rental_id, channel, event_type, recipient, message, status, provider_message_id, external_message_id, sent_at) VALUES ($1, \'whatsapp\', \'booking\', $2, $3, $4, $5, $6, CASE WHEN $4 = \'sent\' THEN NOW() ELSE NULL END)', [rental.id, incoming.from, message, delivery.sent ? 'sent' : 'failed', delivery.messageId || null, incoming.id || null])
     }
     return NextResponse.json({ received: true, importedRentalIds: imported })
   } catch { return NextResponse.json({ received: false }, { status: 400 }) }

@@ -7,12 +7,12 @@
 - [x] Milestone 2: returns, overdue alerts, extensions, maintenance status, damage/lost-item charges.
 - [x] Milestone 3: security deposits, partial payments, balances, late fees, refunds, and payment status.
 - [x] Milestone 4: GST invoices, discounts/coupons, advance receipts, sequential invoice numbers, downloadable PDFs.
-- [~] Milestone 5: WhatsApp confirmations, reminders, return notices, bill/payment links, and webhook intake. (In progress)
-- [~] Milestone 6: staff permissions, audit logs, reports/charts, CSV export, filters, equipment CRUD, low-stock alerts, suppliers. (In progress)
-- [~] Milestone 7: customer history, event templates, favorites, reviews, cancellation policy, notifications, referrals, loyalty. (In progress)
-- [~] Milestone 8: venues, vendors, catering/decor packages, guests, seating, checklists, staff assignment, timelines, quotations. (In progress)
-- [~] Milestone 9: mobile push notifications, offline drafts, condition photos, QR handover, signatures, GPS delivery, admin alerts. (In progress: native build/device validation remains)
-- [ ] Milestone 10: automated tests, security hardening, backups, monitoring, production release checklist.
+- [~] Milestone 5: WhatsApp confirmations, reminders, return notices, bill/payment links, and webhook intake. (Booking confirmations, idempotent webhook replies, return/overdue cron alerts, and optional checkout links implemented; provider/live verification remains)
+- [~] Milestone 6: staff permissions, audit logs, reports/charts, CSV export, filters, equipment CRUD, low-stock alerts, suppliers. (Supplier and purchase workspace implemented; final operational verification remains)
+- [~] Milestone 7: customer history, event templates, favorites, reviews, cancellation policy, notifications, referrals, loyalty. (In progress: in-app notifications are implemented; external email/SMS providers remain configurable work)
+- [~] Milestone 8: venues, vendors, catering/decor packages, guests, seating, checklists, staff assignment, timelines, quotations. (Event-resource management screen and CRUD/archive APIs added; customer-facing selection and live verification remain)
+- [~] Milestone 9: mobile push notifications, offline drafts, condition photos, QR handover, signatures, GPS delivery, admin alerts. (Push registration/delivery and admin booking alerts implemented; native build/device validation remains)
+- [~] Milestone 10: automated tests, security hardening, backups, monitoring, production release checklist. (Payment/webhook authorization and signature hardening completed; tests, backups, monitoring, and release automation remain)
 
 ## Current milestone acceptance criteria
 

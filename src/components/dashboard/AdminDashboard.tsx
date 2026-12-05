@@ -81,6 +81,11 @@ export function AdminDashboard() {
   const handleEquipment = () => router.push('/admin/equipment')
   const handleStaff = () => router.push('/admin/staff')
   const handleReports = () => router.push('/admin/reports')
+  const handleQuotations = () => router.push('/admin/quotations')
+  const handlePlanning = () => router.push('/admin/event-planning')
+  const handleAssignments = () => router.push('/admin/event-assignments')
+  const handleSuppliers = () => router.push('/admin/suppliers')
+  const handleEventResources = () => router.push('/admin/event-resources')
 
   // Use real data instead of static array
   const statsDisplay = [
@@ -214,6 +219,31 @@ export function AdminDashboard() {
               <Button onClick={handleReports} variant="outline" className="w-full justify-start">
                 <TrendingUp className="w-4 h-4 mr-2" />
                 Reports & Export
+              </Button>
+
+              <Button onClick={handleQuotations} variant="outline" className="w-full justify-start">
+                <DollarSign className="w-4 h-4 mr-2" />
+                Quotation Builder
+              </Button>
+
+              <Button onClick={handlePlanning} variant="outline" className="w-full justify-start">
+                <Calendar className="w-4 h-4 mr-2" />
+                Event Planning
+              </Button>
+
+              <Button onClick={handleAssignments} variant="outline" className="w-full justify-start">
+                <Users className="w-4 h-4 mr-2" />
+                Vendor & Staff Assignments
+              </Button>
+
+              <Button onClick={handleSuppliers} variant="outline" className="w-full justify-start">
+                <Package className="w-4 h-4 mr-2" />
+                Suppliers & Purchases
+              </Button>
+
+              <Button onClick={handleEventResources} variant="outline" className="w-full justify-start">
+                <Calendar className="w-4 h-4 mr-2" />
+                Event Resources
               </Button>
               
               <Button onClick={handleSystemSettings} variant="outline" className="w-full justify-start">

@@ -33,6 +33,7 @@ export function UserDashboard() {
     accountStatus: 'Loading...'
   })
   const [recentBookings, setRecentBookings] = useState<RecentBooking[]>([])
+  const [notifications, setNotifications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -54,6 +55,8 @@ export function UserDashboard() {
           })
           setRecentBookings(data.recentBookings || [])
         }
+        const notificationResponse = await fetch('/api/user/notifications?limit=5', { headers: { 'Authorization': `Bearer ${token}` } })
+        if (notificationResponse.ok) setNotifications((await notificationResponse.json()).notifications || [])
       } catch (error) {
         console.error('Error fetching stats:', error)
       } finally {
@@ -137,6 +140,7 @@ export function UserDashboard() {
                         <p>Date: {new Date(booking.event_date).toLocaleDateString()}</p>
                         <p>Amount: ₹{(booking.total_amount || 0).toLocaleString()}</p>
                       </div>
+                      <Link href={`/dashboard/planning?bookingId=${booking.id}`} className="mt-3 inline-block text-sm font-semibold text-sky-700">Manage event plan →</Link>
                     </div>
                   ))
                 )}
@@ -168,6 +172,12 @@ export function UserDashboard() {
                   Rent Equipment
                 </Button>
               </Link>
+              <Link href="/dashboard/planning">
+                <Button variant="outline" className="w-full justify-start">
+                  <Calendar className="w-4 h-4 mr-2" />
+                  Event Planning
+                </Button>
+              </Link>
               <Link href="/profile">
                 <Button variant="ghost" className="w-full justify-start">
                   <Settings className="w-4 h-4 mr-2" />
@@ -178,6 +188,7 @@ export function UserDashboard() {
           </Card>
         </div>
       </div>
+      {notifications.length > 0 && <Card className="mt-8"><CardHeader><h2 className="text-2xl font-bold text-gray-900">Notifications</h2></CardHeader><CardContent><div className="space-y-3">{notifications.map(notification => <div className={`rounded-lg border p-3 ${notification.read_at ? 'bg-white' : 'bg-sky-50'}`} key={notification.id}><p className="font-semibold">{notification.title}</p><p className="text-sm text-gray-600">{notification.body}</p><p className="mt-1 text-xs text-gray-400">{new Date(notification.created_at).toLocaleString()}</p></div>)}</div></CardContent></Card>}
     </div>
   )
 }

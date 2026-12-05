@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
+import { notifyUser } from '@/lib/push'
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,9 +19,6 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    console.log('POST /api/bookings body:', await req.clone().json())
-    console.log('Auth header:', req.headers.get('Authorization'))
-
     const token = req.headers.get('Authorization')?.replace('Bearer ', '')
     if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
 
@@ -43,10 +41,10 @@ export async function POST(req: NextRequest) {
       guests: parseInt(guests, 10),
       message: message || ''
     })
+    await notifyUser(Number(payload.userId), 'booking.created', { title: 'Booking request received', body: `Your ${serviceName} booking request has been submitted for ${eventDate}.`, data: { bookingId: booking.id } })
 
     return NextResponse.json({ booking })
   } catch (err) {
-    console.error('POST /api/bookings error', err)
     return NextResponse.json(
       { error: (err as Error).message || 'Unexpected error' },
       { status: 500 }
