@@ -12,7 +12,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   try {
     const body = await req.json()
     if (body.action === 'return') {
-      const result = await db.returnEquipmentRental(Number(params.id), body.returnCondition || 'good', Number(body.damageFee || 0), Number(body.lateFeePerDay || 0))
+      const configuredLateFee = Number(process.env.RENTAL_LATE_FEE_PER_DAY || 0)
+      const lateFeePerDay = body.lateFeePerDay === undefined ? configuredLateFee : Number(body.lateFeePerDay || 0)
+      const result = await db.returnEquipmentRental(Number(params.id), body.returnCondition || 'good', Number(body.damageFee || 0), lateFeePerDay)
       if (!result) return NextResponse.json({ error: 'Rental not found' }, { status: 404 })
       return NextResponse.json(result)
     }
@@ -23,7 +25,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({ rental })
     }
     const { status } = body
-    if (!['pending', 'confirmed', 'overdue', 'completed', 'cancelled'].includes(status)) {
+    if (!['pending', 'confirmed', 'overdue', 'cancelled'].includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
     }
     const rental = await db.updateEquipmentRentalStatus(Number(params.id), status)

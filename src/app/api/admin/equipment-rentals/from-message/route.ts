@@ -29,5 +29,9 @@ export async function POST(req: NextRequest) {
     const rental = await db.createEquipmentRentalWithItems({ customer_name: customer.name, customer_email: customer.email, customer_phone: customer.phone || '', start_date: startDate, end_date: endDate, total_days: totalDays, total_cost: totalCost, special_requests: specialRequests || message, security_deposit: Number(securityDeposit || 0), subtotal, discount_code: coupon?.code, discount_amount: discountAmount, tax_rate: normalizedTaxRate, tax_amount: taxAmount }, parsed.map(item => ({ equipment_id: item.equipmentId, quantity: item.quantity, unit_price: item.dailyRate, total_price: item.dailyRate * item.quantity * totalDays })))
     if (coupon) await db.incrementCouponUsage(coupon.code)
     return NextResponse.json({ rentalId: rental.id, parsed, subtotal, discountAmount, taxAmount, totalCost, invoiceNumber: rental.invoice_number }, { status: 201 })
-  } catch (error) { return NextResponse.json({ error: (error as Error).message || 'Unable to create rental from message' }, { status: 500 }) }
+  } catch (error) {
+    const message = (error as Error).message || 'Unable to create rental from message'
+    const conflict = /available for those dates|equipment item not found/i.test(message)
+    return NextResponse.json({ error: message }, { status: conflict ? 409 : 500 })
+  }
 }

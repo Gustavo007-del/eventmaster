@@ -8,6 +8,20 @@ Expo/React Native client for the existing EventMaster API.
 
 For push notifications, configure an Expo project ID as `EXPO_PUBLIC_EAS_PROJECT_ID` when building. The app registers the device token with `/api/user/devices` after login.
 
+## Build an APK
+
+Install and sign in to EAS, then run:
+
+```bash
+npx eas login
+npx eas build:configure
+eas env:create --name EXPO_PUBLIC_API_URL --value https://your-api.example.com --environment preview
+eas env:create --name EXPO_PUBLIC_EAS_PROJECT_ID --value your-expo-project-id --environment preview
+npx eas build --platform android --profile preview
+```
+
+The `preview` profile in `eas.json` produces an installable APK. Use `production` for a Play Store `.aab`. Never put backend secrets or payment secret keys in Expo variables.
+
 The same login endpoint supports normal users and admins. The app switches the dashboard and available actions from the role returned by the API.
 
 ## Implemented mobile features

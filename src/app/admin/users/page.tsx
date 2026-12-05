@@ -12,6 +12,7 @@ interface UserData {
   name: string
   email: string
   role: string
+  active?: boolean
   created_at: string
   updated_at: string
 }
@@ -21,6 +22,17 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserData[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null)
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
+  const [activeFilter, setActiveFilter] = useState('')
+
+  const toggleActive = async (account: UserData) => {
+    const response = await fetch('/api/admin/users', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ id: account.id, active: account.active === false }) })
+    const data = await response.json()
+    if (!response.ok) return window.alert(data.error || 'Unable to update account')
+    setUsers(current => current.map(item => item.id === account.id ? { ...item, ...data.user } : item))
+    setSelectedUser(data.user)
+  }
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -28,7 +40,11 @@ export default function AdminUsersPage() {
         const token = localStorage.getItem('eventmaster_token')
         if (!token) return
 
-        const response = await fetch('/api/admin/users', {
+        const params = new URLSearchParams()
+        if (search.trim()) params.set('search', search.trim())
+        if (roleFilter) params.set('role', roleFilter)
+        if (activeFilter) params.set('active', activeFilter)
+        const response = await fetch(`/api/admin/users?${params.toString()}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         
@@ -43,7 +59,7 @@ export default function AdminUsersPage() {
       }
     }
     fetchUsers()
-  }, [])
+  }, [search, roleFilter, activeFilter])
 
   if (user?.role !== 'admin') {
     return <div className="text-center py-8">Access Denied</div>
@@ -66,7 +82,12 @@ export default function AdminUsersPage() {
 
       <Card>
         <CardHeader>
-          <h2 className="text-2xl font-bold">All Users ({users.length})</h2>
+          <h2 className="text-2xl font-bold">Customers and Staff ({users.length})</h2>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <input className="min-w-[240px] flex-1 rounded border p-2" placeholder="Search name or email" value={search} onChange={event => setSearch(event.target.value)} />
+            <select className="rounded border p-2" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}><option value="">All roles</option><option value="user">Customers</option><option value="staff">Staff</option><option value="admin">Admins</option></select>
+            <select className="rounded border p-2" value={activeFilter} onChange={event => setActiveFilter(event.target.value)}><option value="">All account states</option><option value="true">Active</option><option value="false">Inactive</option></select>
+          </div>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -172,22 +193,12 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Status</p>
-                  <p className="font-medium text-green-600">Active</p>
+                        <p className={`font-medium ${selectedUser.active === false ? 'text-red-600' : 'text-green-600'}`}>{selectedUser.active === false ? 'Inactive' : 'Active'}</p>
                 </div>
               </div>
               
               <div className="flex gap-2 pt-4 flex-wrap">
-                <Button variant="outline" size="sm">
-                  Edit User
-                </Button>
-                <Button variant="outline" size="sm">
-                  Reset Password
-                </Button>
-                {selectedUser.role !== 'admin' && (
-                  <Button variant="outline" size="sm">
-                    Make Admin
-                  </Button>
-                )}
+                {selectedUser.role === 'user' && <Button variant="outline" size="sm" onClick={() => toggleActive(selectedUser)}>{selectedUser.active === false ? 'Activate customer' : 'Deactivate customer'}</Button>}
               </div>
             </div>
           </div>

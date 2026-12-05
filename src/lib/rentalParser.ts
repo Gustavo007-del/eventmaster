@@ -5,6 +5,13 @@ const numberWords: Record<string, number> = {
   a: 1, an: 1, single: 1, pair: 2, dozen: 12
 }
 
+const monthNumbers: Record<string, string> = {
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+  apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07',
+  aug: '08', august: '08', sep: '09', sept: '09', september: '09', oct: '10',
+  october: '10', nov: '11', november: '11', dec: '12', december: '12'
+}
+
 // Aliases are deliberately broad because WhatsApp messages rarely match catalog names exactly.
 const aliases: Record<string, string[]> = {
   'Premium Chiavari Chairs': ['chiavari', 'chivari', 'chiavari chair', 'chiavari chairs', 'gold chairs', 'wedding chairs', 'chairs'],
@@ -62,12 +69,27 @@ export function buildRentalStatusMessage(input: { event: 'booking' | 'confirmed'
 }
 
 export function extractRentalDateRange(message: string) {
-  const match = message.match(/(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})\s*(?:to|until|through|-)\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4})/i)
+  const month = Object.keys(monthNumbers).join('|')
+  const dateToken = `(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}|\\d{1,2}\\s+(?:${month})(?:\\s+\\d{4})?|(?:${month})\\s+\\d{1,2}(?:,?\\s+\\d{4})?)`
+  const match = message.match(new RegExp(`(${dateToken})\\s*(?:to|until|through|[-–—])\\s*(${dateToken})`, 'i'))
   if (!match) return null
-  const normalize = (value: string) => {
-    if (/^\d{4}-/.test(value)) return value
-    const [day, month, year] = value.split(/[/-]/)
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  const normalize = (value: string, fallbackYear?: string) => {
+    const cleaned = value.trim().replace(',', '')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return cleaned
+    if (/^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(cleaned)) {
+      const [day, monthValue, year] = cleaned.split(/[/-]/)
+      return `${year}-${monthValue.padStart(2, '0')}-${day.padStart(2, '0')}`
+    }
+    const dayFirst = cleaned.match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/i)
+    const monthFirst = cleaned.match(/^([a-z]+)\s+(\d{1,2})(?:\s+(\d{4}))?$/i)
+    const day = dayFirst?.[1] || monthFirst?.[2]
+    const monthName = (dayFirst?.[2] || monthFirst?.[1] || '').toLowerCase()
+    const year = dayFirst?.[3] || monthFirst?.[3] || fallbackYear || String(new Date().getFullYear())
+    if (!day || !monthNumbers[monthName]) return null
+    return `${year}-${monthNumbers[monthName]}-${day.padStart(2, '0')}`
   }
-  return { startDate: normalize(match[1]), endDate: normalize(match[2]) }
+  const startDate = normalize(match[1])
+  const endDate = normalize(match[2], startDate?.slice(0, 4))
+  if (!startDate || !endDate || new Date(`${endDate}T00:00:00Z`) <= new Date(`${startDate}T00:00:00Z`)) return null
+  return { startDate, endDate }
 }

@@ -4,8 +4,8 @@ import { buildRentalStatusMessage } from '@/lib/rentalParser'
 import { sendWhatsAppText } from '@/lib/whatsapp'
 import { sendEmail, sendSms, DeliveryResult } from '@/lib/notifications'
 
-export async function POST(req: NextRequest) {
-  const supplied = req.headers.get('x-cron-secret')
+async function run(req: NextRequest) {
+  const supplied = req.headers.get('x-cron-secret') || req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
   if (!process.env.CRON_SECRET || supplied !== process.env.CRON_SECRET) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   await db.query(`UPDATE equipment_rentals SET status = 'overdue', updated_at = NOW() WHERE status = 'confirmed' AND end_date < CURRENT_DATE AND (deleted = FALSE OR deleted IS NULL)`)
   const result = await db.query(`
@@ -47,3 +47,6 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({ processed: processed.length, rentalIds: processed })
 }
+
+export async function POST(req: NextRequest) { return run(req) }
+export async function GET(req: NextRequest) { return run(req) }

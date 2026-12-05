@@ -42,6 +42,33 @@ export default function AdminEquipmentRentalsPage() {
   const [waEndDate, setWaEndDate] = useState('')
   const [importing, setImporting] = useState(false)
   const [parsedItems, setParsedItems] = useState<Array<{ name: string; quantity: number }>>([])
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+
+  const visibleRentals = rentals.filter(rental => {
+    const query = search.trim().toLowerCase()
+    const matchesSearch = !query || [rental.customer_name, rental.customer_email, String(rental.id)].some(value => String(value || '').toLowerCase().includes(query))
+    return matchesSearch && (statusFilter === 'all' || rental.status === statusFilter)
+  })
+
+  const toggleSelected = (id: number) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
+  const toggleVisible = () => setSelectedIds(current => visibleRentals.every(rental => current.includes(rental.id)) ? current.filter(id => !visibleRentals.some(rental => rental.id === id)) : Array.from(new Set([...current, ...visibleRentals.map(rental => rental.id)])))
+
+  const bulkUpdateStatus = async () => {
+    if (!selectedIds.length) return toast.error('Select at least one rental')
+    const status = window.prompt('New status: pending, confirmed, overdue, or cancelled', 'confirmed')?.toLowerCase()
+    if (!status || !['pending', 'confirmed', 'overdue', 'cancelled'].includes(status)) return toast.error('Invalid status')
+    try {
+      const response = await fetch('/api/admin/equipment-rentals/bulk', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ ids: selectedIds, status }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to update rentals')
+      const updatedIds = new Set((data.rentals || []).map((rental: { id: number }) => rental.id))
+      setRentals(current => current.map(rental => updatedIds.has(rental.id) ? { ...rental, status } : rental))
+      setSelectedIds([])
+      toast.success(`${data.updated} rental(s) updated`)
+    } catch (error) { toast.error((error as Error).message) }
+  }
 
   useEffect(() => {
     const fetchRentals = async () => {
@@ -165,13 +192,15 @@ export default function AdminEquipmentRentalsPage() {
   const notifyCustomer = async (rentalId: number) => {
     const event = (window.prompt('Message type: confirmed, reminder, return, or payment', 'confirmed') || 'confirmed').toLowerCase()
     const channel = (window.prompt('Channel: whatsapp, email, sms, or all', 'whatsapp') || 'whatsapp').toLowerCase()
+    const createPaymentLink = event === 'payment' && window.confirm('Create a provider checkout link for the outstanding balance?')
+    const paymentProvider = createPaymentLink ? (window.prompt('Payment provider: stripe or razorpay', 'stripe') || 'stripe').toLowerCase() : undefined
     try {
-      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/notify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ event, channel }) })
+      const response = await fetch(`/api/admin/equipment-rentals/${rentalId}/notify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token')}` }, body: JSON.stringify({ event, channel, createPaymentLink, paymentProvider }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Unable to prepare message')
       if (data.whatsappUrl && (channel === 'whatsapp' || channel === 'all')) window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer')
       const sent = Object.values(data.delivery || {}).filter((result: any) => result.sent).length
-      toast.success(`${sent} notification channel(s) processed`)
+      toast.success(`${sent} notification channel(s) processed${data.paymentCheckout?.url ? ' with payment link' : ''}`)
     } catch (error) { toast.error((error as Error).message) }
   }
 
@@ -218,7 +247,13 @@ export default function AdminEquipmentRentalsPage() {
 
       <Card>
         <CardHeader>
-          <h2 className="text-2xl font-bold">All Equipment Rentals ({rentals.length})</h2>
+          <h2 className="text-2xl font-bold">All Equipment Rentals ({visibleRentals.length}/{rentals.length})</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <input className="rounded border p-2" placeholder="Search customer, email, or ID" value={search} onChange={event => setSearch(event.target.value)} />
+            <select className="rounded border p-2" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="overdue">Overdue</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+            <button className="rounded border px-3 py-2 text-sm" onClick={toggleVisible}>{visibleRentals.length > 0 && visibleRentals.every(rental => selectedIds.includes(rental.id)) ? 'Clear visible' : 'Select visible'}</button>
+            <button className="rounded bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={!selectedIds.length} onClick={bulkUpdateStatus}>Bulk update ({selectedIds.length})</button>
+          </div>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -227,11 +262,12 @@ export default function AdminEquipmentRentalsPage() {
             <p className="text-center py-8 text-gray-500">No equipment rentals yet</p>
           ) : (
             <div className="space-y-4">
-              {rentals.map((rental) => (
+              {visibleRentals.map((rental) => (
                 <div key={rental.id} className="border border-gray-200 rounded-lg p-4">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-3">
+                        <input aria-label={`Select rental ${rental.id}`} type="checkbox" checked={selectedIds.includes(rental.id)} onChange={() => toggleSelected(rental.id)} className="mt-3 h-4 w-4" />
                         <div className="w-10 h-10 md:w-12 md:h-12 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
                           <Package className="w-5 h-5 md:w-6 md:h-6 text-green-600" />
                         </div>
@@ -273,7 +309,8 @@ export default function AdminEquipmentRentalsPage() {
                       >
                         <option value="pending">Pending</option>
                         <option value="confirmed">Confirmed</option>
-                        <option value="completed">Completed</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="completed" disabled>Completed (record return)</option>
                         <option value="cancelled">Cancelled</option>
                       </select>
                       

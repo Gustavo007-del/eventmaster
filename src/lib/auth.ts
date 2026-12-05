@@ -1,7 +1,11 @@
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key'
+function jwtSecret() {
+  const secret = process.env.JWT_SECRET
+  if (!secret || secret === 'fallback-secret-key') throw new Error('JWT_SECRET must be configured')
+  return secret
+}
 
 export interface JWTPayload {
   userId: string
@@ -14,13 +18,13 @@ export interface JWTPayload {
 
 // Generate JWT token
 export function generateToken(payload: Omit<JWTPayload, 'iat' | 'exp'>): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
+  return jwt.sign(payload, jwtSecret(), { expiresIn: '7d' })
 }
 
 // Verify JWT token
 export function verifyToken(token: string): JWTPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as JWTPayload
+    return jwt.verify(token, jwtSecret()) as JWTPayload
   } catch (error) {
     console.error('Token verification failed:', error)
     return null
@@ -64,7 +68,7 @@ export function normalizeEmail(email: string): string {
 }
 export function verifyTokenFromHeader(token: string) {
   try {
-    return jwt.verify(token, JWT_SECRET) as {
+    return jwt.verify(token, jwtSecret()) as {
       userId: string
       email: string
       role: string

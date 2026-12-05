@@ -66,6 +66,15 @@ export function UserDashboard() {
     fetchStats()
   }, [])
 
+  const cancelBooking = async (bookingId: number) => {
+    if (!window.confirm('Cancel this booking? The cancellation policy will be enforced.')) return
+    const token = localStorage.getItem('eventmaster_token')
+    const response = await fetch(`/api/bookings/${bookingId}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'cancelled' }) })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) { window.alert(data.error || 'This booking cannot be cancelled.'); return }
+    setRecentBookings(current => current.map(booking => booking.id === bookingId ? { ...booking, status: 'cancelled' } : booking))
+  }
+
   // Use real data instead of static array
   const statsDisplay = [
     { label: 'Total Bookings', value: stats.totalBookings.toString(), icon: Calendar },
@@ -140,7 +149,7 @@ export function UserDashboard() {
                         <p>Date: {new Date(booking.event_date).toLocaleDateString()}</p>
                         <p>Amount: ₹{(booking.total_amount || 0).toLocaleString()}</p>
                       </div>
-                      <Link href={`/dashboard/planning?bookingId=${booking.id}`} className="mt-3 inline-block text-sm font-semibold text-sky-700">Manage event plan →</Link>
+                      <div className="mt-3 flex flex-wrap gap-4"><Link href={`/dashboard/planning?bookingId=${booking.id}`} className="text-sm font-semibold text-sky-700">Manage event plan →</Link>{['pending', 'confirmed'].includes(booking.status) && <button className="text-sm font-semibold text-red-600" onClick={() => cancelBooking(booking.id)}>Cancel booking</button>}</div>
                     </div>
                   ))
                 )}
@@ -177,6 +186,15 @@ export function UserDashboard() {
                   <Calendar className="w-4 h-4 mr-2" />
                   Event Planning
                 </Button>
+              </Link>
+              <Link href="/dashboard/benefits">
+                <Button variant="outline" className="w-full justify-start">
+                  <Star className="w-4 h-4 mr-2" />
+                  Saved Items & Rewards
+                </Button>
+              </Link>
+              <Link href="/dashboard/rentals">
+                <Button variant="outline" className="w-full justify-start">Rental Bills</Button>
               </Link>
               <Link href="/profile">
                 <Button variant="ghost" className="w-full justify-start">

@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Run rental business-rule tests
         run: npm run test:unit
+      - name: Type check website
+        run: npx tsc --noEmit
       - name: Build Next.js website
         run: npm run ci:website
 

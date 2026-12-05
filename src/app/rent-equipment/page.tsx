@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { ArrowLeft, ShoppingCart, Calendar, Plus, Minus, MessageCircle } from 'lucide-react'
+import { ArrowLeft, ShoppingCart, Calendar, Plus, Minus, MessageCircle, Heart } from 'lucide-react'
 import { buildWhatsAppRentalMessage } from '@/lib/rentalParser'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
@@ -25,9 +25,12 @@ interface CartItem extends Equipment {
 
 export default function EquipmentRentPage() {
   const [equipments, setEquipments] = useState<Equipment[]>([])
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set())
   const [cart, setCart] = useState<CartItem[]>([])
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [calendarEquipmentId, setCalendarEquipmentId] = useState('')
+  const [calendarDays, setCalendarDays] = useState<Array<{ date: string; available: number }>>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   
@@ -38,9 +41,7 @@ export default function EquipmentRentPage() {
     phone: ''
   })
   const [specialRequests, setSpecialRequests] = useState('')
-  const [securityDeposit, setSecurityDeposit] = useState('')
   const [couponCode, setCouponCode] = useState('')
-  const [taxRate, setTaxRate] = useState('0')
 
   useEffect(() => {
     const fetchEquipments = async () => {
@@ -67,6 +68,32 @@ export default function EquipmentRentPage() {
     }
     fetchEquipments()
   }, [startDate, endDate])
+
+  useEffect(() => {
+    if (!calendarEquipmentId || !startDate || !endDate || endDate <= startDate) { setCalendarDays([]); return }
+    let cancelled = false
+    const params = new URLSearchParams({ id: calendarEquipmentId, startDate, endDate })
+    fetch(`/api/equipments/calendar?${params}`).then(async response => {
+      const data = await response.json()
+      if (!cancelled) setCalendarDays(response.ok ? data.days || [] : [])
+    }).catch(() => { if (!cancelled) setCalendarDays([]) })
+    return () => { cancelled = true }
+  }, [calendarEquipmentId, startDate, endDate])
+
+  useEffect(() => {
+    const token = localStorage.getItem('eventmaster_token')
+    if (!token) return
+    fetch('/api/user/favorites', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.ok ? response.json() : null).then(data => { if (data) setFavoriteIds(new Set((data.favorites || []).filter((item: any) => item.item_type === 'equipment').map((item: any) => Number(item.item_id)))) }).catch(() => undefined)
+  }, [])
+
+  const toggleFavorite = async (equipmentId: number) => {
+    const token = localStorage.getItem('eventmaster_token')
+    if (!token) { toast.error('Sign in to save favorites'); return }
+    const saved = favoriteIds.has(equipmentId)
+    const response = await fetch(saved ? `/api/user/favorites?itemType=equipment&itemId=${equipmentId}` : '/api/user/favorites', { method: saved ? 'DELETE' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: saved ? undefined : JSON.stringify({ itemType: 'equipment', itemId: equipmentId }) })
+    if (!response.ok) return toast.error('Unable to update favorites')
+    setFavoriteIds(current => { const next = new Set(current); if (saved) next.delete(equipmentId); else next.add(equipmentId); return next })
+  }
 
   const calculateDays = () => {
     if (!startDate || !endDate) return 0
@@ -133,9 +160,7 @@ export default function EquipmentRentPage() {
         endDate,
         totalDays,
         totalCost,
-        securityDeposit: Number(securityDeposit || 0),
         couponCode: couponCode.trim() || undefined,
-        taxRate: Number(taxRate || 0),
         specialRequests
       }
       
@@ -143,7 +168,7 @@ export default function EquipmentRentPage() {
       
       const response = await fetch('/api/equipment-rentals', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('eventmaster_token') || ''}` },
         body: JSON.stringify(requestData)
       })
 
@@ -158,9 +183,7 @@ export default function EquipmentRentPage() {
         setStartDate('')
         setEndDate('')
         setSpecialRequests('')
-        setSecurityDeposit('')
         setCouponCode('')
-        setTaxRate('0')
       } else {
         const error = await response.json()
         console.error('Submission error:', error)
@@ -276,6 +299,11 @@ export default function EquipmentRentPage() {
                   Total days: {totalDays}
                 </p>
               )}
+              <div className="mt-4 border-t pt-4">
+                <label className="mb-2 block text-sm font-semibold">Daily availability calendar</label>
+                <select className="w-full rounded-lg border p-2" value={calendarEquipmentId} onChange={event => setCalendarEquipmentId(event.target.value)}><option value="">Choose equipment</option>{equipments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                {calendarDays.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{calendarDays.map(day => <div key={day.date} className={`rounded-lg border p-2 text-center text-sm ${Number(day.available) === 0 ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}><span className="block font-semibold">{day.date.slice(5)}</span><span>{day.available} available</span></div>)}</div>}
+              </div>
             </CardContent>
           </Card>
 
@@ -289,9 +317,7 @@ export default function EquipmentRentPage() {
                     alt={equipment.name}
                     className="w-full h-48 object-cover rounded-t-lg"
                   />
-                  <div className="absolute top-2 right-2 bg-white px-2 py-1 rounded text-sm">
-                    {equipment.category}
-                  </div>
+                  <div className="absolute top-2 right-2 flex items-center gap-2"><button aria-label={favoriteIds.has(equipment.id) ? 'Remove from favorites' : 'Save to favorites'} className="rounded-full bg-white p-2 shadow" onClick={() => toggleFavorite(equipment.id)}><Heart className={`h-4 w-4 ${favoriteIds.has(equipment.id) ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} /></button><div className="bg-white px-2 py-1 rounded text-sm">{equipment.category}</div></div>
                 </div>
                 <CardContent className="p-4">
                   <h3 className="font-semibold text-lg mb-2">{equipment.name}</h3>
@@ -364,10 +390,11 @@ export default function EquipmentRentPage() {
                   
                   <div className="pt-3 border-t">
                     <div className="flex justify-between items-center font-bold text-lg">
-                      <span>Total:</span>
+                      <span>Estimated subtotal:</span>
                       <span>₹{totalCost.toLocaleString()}</span>
                     </div>
                   </div>
+                  <p className="mt-2 text-xs text-gray-500">Final total includes applicable tax, coupon discounts, and any required deposit.</p>
                 </div>
               )}
             </CardContent>
@@ -401,26 +428,10 @@ export default function EquipmentRentPage() {
                   placeholder="+91 98000 80000"
                 />
                 <Input
-                  label="Security Deposit (optional)"
-                  type="number"
-                  value={securityDeposit}
-                  onChange={(e) => setSecurityDeposit(e.target.value)}
-                  placeholder="e.g. 5000"
-                  min="0"
-                />
-                <Input
                   label="Discount Coupon (optional)"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   placeholder="e.g. EVENT10"
-                />
-                <Input
-                  label="GST / Tax Rate % (optional)"
-                  type="number"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  min="0"
-                  max="100"
                 />
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -442,7 +453,7 @@ export default function EquipmentRentPage() {
                   loading={submitting}
                   disabled={!customer.name || !customer.email}
                 >
-                  {submitting ? 'Booking...' : `Book Rental - ₹${totalCost.toLocaleString()}`}
+                  {submitting ? 'Booking...' : `Request Rental - from ₹${totalCost.toLocaleString()}`}
                 </Button>
                 <Button
                   className="w-full mt-2"

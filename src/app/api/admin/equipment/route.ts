@@ -11,9 +11,18 @@ export async function PATCH(req: NextRequest) {
   if (!hasPermission(getRequestPayload(req), 'inventory.write')) return NextResponse.json({ error: 'Permission required' }, { status: 403 })
   try {
     const body = await req.json()
-    const { id, maintenanceStatus, maintenanceNotes } = body
+    const id = Number(body.id)
+    if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'Valid equipment id is required' }, { status: 400 })
+    if (body.name !== undefined || body.pricePerDay !== undefined || body.stockQuantity !== undefined || body.category !== undefined || body.description !== undefined || body.imageUrl !== undefined) {
+      if (!String(body.name || '').trim() || !Number.isFinite(Number(body.pricePerDay)) || !Number.isFinite(Number(body.stockQuantity))) return NextResponse.json({ error: 'Name, pricePerDay, and stockQuantity are required' }, { status: 400 })
+      const result = await db.query(`UPDATE equipment SET name = $1, description = $2, price_per_day = $3, category = $4, image_url = $5, stock_quantity = $6, updated_at = NOW() WHERE id = $7 RETURNING *`, [String(body.name).trim(), body.description || '', Math.max(0, Number(body.pricePerDay)), body.category || 'general', body.imageUrl || '', Math.max(0, Number(body.stockQuantity)), id])
+      if (!result.rows[0]) return NextResponse.json({ error: 'Equipment not found' }, { status: 404 })
+      await db.writeAuditLog({ actorUserId: Number(getRequestPayload(req)?.userId), action: 'equipment.updated', entityType: 'equipment', entityId: id, details: body })
+      return NextResponse.json({ equipment: result.rows[0] })
+    }
+    const { maintenanceStatus, maintenanceNotes } = body
     if (!['available', 'maintenance', 'retired'].includes(maintenanceStatus)) return NextResponse.json({ error: 'Invalid maintenance status' }, { status: 400 })
-    const equipment = await db.updateEquipmentMaintenance(Number(id), maintenanceStatus, maintenanceNotes)
+    const equipment = await db.updateEquipmentMaintenance(id, maintenanceStatus, maintenanceNotes)
     if (!equipment) return NextResponse.json({ error: 'Equipment not found' }, { status: 404 })
     return NextResponse.json({ equipment })
   } catch (error) { return NextResponse.json({ error: (error as Error).message || 'Unable to update equipment' }, { status: 500 }) }

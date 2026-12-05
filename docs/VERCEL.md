@@ -27,8 +27,12 @@ WHATSAPP_GRAPH_VERSION
 CRON_SECRET
 RAZORPAY_KEY_ID
 RAZORPAY_KEY_SECRET
+RAZORPAY_WEBHOOK_SECRET
 STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET
 ```
+
+The checked-in `vercel.json` schedules `/api/cron/rental-reminders` daily at 03:00 UTC. Vercel sends the configured cron authorization header; keep `CRON_SECRET` set in the Vercel project so the endpoint can authenticate it.
 
 Never commit real values. Use separate database credentials and JWT secrets for production.
 

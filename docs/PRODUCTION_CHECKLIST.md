@@ -7,6 +7,10 @@
 - Run the complete `database-setup.sql` against the production PostgreSQL database.
 - Set a long random `JWT_SECRET`; never use the fallback value.
 - Configure `DATABASE_URL`, `NEXT_PUBLIC_APP_URL`, and the WhatsApp, Razorpay/Stripe, and cron secrets.
+- Configure Stripe webhook endpoint `https://your-domain.example.com/api/payments/stripe-webhook` for `checkout.session.completed` and set `STRIPE_WEBHOOK_SECRET`.
+- Configure Razorpay webhook endpoint `https://your-domain.example.com/api/payments/razorpay-webhook` for `payment.captured` and set `RAZORPAY_WEBHOOK_SECRET`.
+- Set `RENTAL_LATE_FEE_PER_DAY` to the default INR late fee. Return requests can override it for a specific rental.
+- Set `RENTAL_TAX_RATE` and `RENTAL_SECURITY_DEPOSIT` to the business-approved values; customer requests cannot override them.
 - If email/SMS notifications are required, configure `RESEND_API_KEY` plus `NOTIFICATION_FROM_EMAIL`, or the Twilio account/from-number variables.
 - Confirm production database backups are enabled and test a restore before launch.
 
