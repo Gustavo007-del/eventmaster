@@ -40,32 +40,15 @@ Never commit real values. Use separate database credentials and JWT secrets for 
 
 Run `database-setup.sql` against the production PostgreSQL database before the first live deployment. The web server only connects to PostgreSQL at runtime; Vercel does not run the SQL migration automatically.
 
-## 4. Enable GitHub CI deployment
+## 4. Enable GitHub CI and Vercel Git deployments
 
-The workflow at `.github/workflows/website-ci.yml` builds the website on pull requests and pushes to `main`. A push to `main` deploys the prebuilt website artifact to Vercel.
+Connect the repository to Vercel and keep automatic Git deployments enabled. Vercel creates preview deployments for pull requests and production deployments when changes reach `main`.
 
-Add these GitHub repository secrets:
-
-```text
-VERCEL_TOKEN
-VERCEL_ORG_ID
-VERCEL_PROJECT_ID
-```
-
-Find the IDs with the Vercel CLI after authenticating:
-
-```powershell
-npm install --global vercel
-vercel login
-vercel link
-Get-Content .vercel\project.json
-```
-
-Copy `orgId` to `VERCEL_ORG_ID` and `projectId` to `VERCEL_PROJECT_ID`. Create a Vercel token from the Vercel account settings and add it as `VERCEL_TOKEN`.
+The workflow at `.github/workflows/website-ci.yml` runs website tests, type checking, and a production build on pull requests and pushes to `main`. It does not deploy; Vercel handles deployments from its Git integration, avoiding duplicate production deployments.
 
 ## 5. Verify deployment
 
-Open a pull request that changes a website file. The build job must pass. Merge it into `main`, then confirm the deployment job completes and test:
+Open a pull request that changes a website file. The GitHub Actions build job must pass and Vercel should create a preview deployment. Merge it into `main`, then confirm Vercel creates a production deployment and test:
 
 - `/`
 - `/login`

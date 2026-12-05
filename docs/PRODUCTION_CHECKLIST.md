@@ -34,7 +34,7 @@ Keep at least 7 daily and 4 weekly copies in separate storage. Restrict backup a
 
 ## Web release
 
-- Add `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` to the GitHub production environment if using the included workflow.
+- Connect the Git repository to Vercel and keep automatic Git deployments enabled. GitHub Actions runs CI; Vercel deploys previews and production from Git.
 - Add all runtime environment variables to Vercel; do not commit `.env` files.
 - Verify login, rental conflict detection, invoice PDF, WhatsApp webhook verification, payment verification, and `/api/health` after deployment.
 
