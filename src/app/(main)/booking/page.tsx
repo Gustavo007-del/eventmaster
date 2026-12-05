@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Header } from '@/components/layout/Header'
 import { BookingForm } from '@/components/forms/BookingForm'
 import { Footer } from '@/components/layout/Footer'
@@ -16,7 +17,9 @@ export default function BookingPage() {
               </p>
             </div>
             <div className="max-w-2xl mx-auto">
-              <BookingForm />
+              <Suspense fallback={<div aria-busy="true" />}>
+                <BookingForm />
+              </Suspense>
             </div>
           </div>
         </div>

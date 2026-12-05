@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { verifyTokenFromHeader } from '@/lib/auth'
 import { getRequestPayload, hasPermission } from '@/lib/permissions'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(req: NextRequest) {
   try {
     if (!hasPermission(getRequestPayload(req), 'reports.read')) return NextResponse.json({ error: 'Permission required' }, { status: 403 })
