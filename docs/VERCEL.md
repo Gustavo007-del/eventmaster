@@ -1,6 +1,6 @@
 # Vercel website deployment
 
-This configuration deploys the Next.js website from the repository root. The Expo app in `mobile/` is intentionally excluded from Vercel builds and GitHub website triggers.
+This configuration is for manually deploying the Next.js website from the repository root. The Expo app in `mobile/` is excluded from GitHub website workflow triggers.
 
 ## 1. Create the Vercel project
 
@@ -40,15 +40,15 @@ Never commit real values. Use separate database credentials and JWT secrets for 
 
 Run `database-setup.sql` against the production PostgreSQL database before the first live deployment. The web server only connects to PostgreSQL at runtime; Vercel does not run the SQL migration automatically.
 
-## 4. Enable GitHub CI and Vercel Git deployments
+## 4. Keep GitHub CI; disable Vercel Git deployments
 
-Connect the repository to Vercel and keep automatic Git deployments enabled. Vercel creates preview deployments for pull requests and production deployments when changes reach `main`.
+The workflow at `.github/workflows/website-ci.yml` runs website tests, type checking, and a production build on pull requests and pushes to `main`. It does not deploy.
 
-The workflow at `.github/workflows/website-ci.yml` runs website tests, type checking, and a production build on pull requests and pushes to `main`. It does not deploy; Vercel handles deployments from its Git integration, avoiding duplicate production deployments.
+To stop Vercel from building or deploying Git changes, open the Vercel project, go to **Settings > Git**, and select **Disconnect** under **Connected Git Repository**. This leaves the Vercel project and its existing deployments in place, but future Git changes will not deploy automatically.
 
 ## 5. Verify deployment
 
-Open a pull request that changes a website file. The GitHub Actions build job must pass and Vercel should create a preview deployment. Merge it into `main`, then confirm Vercel creates a production deployment and test:
+Open a pull request that changes a website file and confirm the GitHub Actions build job passes. No Vercel preview or production deployment is expected from Git changes. Deploy manually through Vercel if a new release is needed, then test:
 
 - `/`
 - `/login`
@@ -57,4 +57,4 @@ Open a pull request that changes a website file. The GitHub Actions build job mu
 - `/api/auth/verify`
 - admin login and rental management
 
-The workflow ignores changes that only touch `mobile/**`, so mobile work does not deploy the website.
+The workflow ignores changes that only touch `mobile/**`.

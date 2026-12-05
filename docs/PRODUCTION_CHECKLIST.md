@@ -34,7 +34,7 @@ Keep at least 7 daily and 4 weekly copies in separate storage. Restrict backup a
 
 ## Web release
 
-- Connect the Git repository to Vercel and keep automatic Git deployments enabled. GitHub Actions runs CI; Vercel deploys previews and production from Git.
+- Disconnect the Git repository from Vercel (**Project Settings > Git > Disconnect**) to prevent Git-triggered Vercel builds and deployments. GitHub Actions runs CI only; deploy manually to Vercel when releasing.
 - Add all runtime environment variables to Vercel; do not commit `.env` files.
 - Verify login, rental conflict detection, invoice PDF, WhatsApp webhook verification, payment verification, and `/api/health` after deployment.
 
